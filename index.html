@@ -92,10 +92,28 @@ function protect(text){
  return {text,restore:t=>t.replace(/ZXQPROTECT(\d+)QXZ/g,(m,n)=>saved[Number(n)]??m)};
 }
 async function translateChunk(text){
- const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair=en|zh-CN';
- const r=await fetch(url);if(!r.ok)throw new Error('翻译服务暂时不可用（HTTP '+r.status+'）');
- const d=await r.json();if(d.responseStatus!==200)throw new Error(d.responseDetails||'翻译服务返回错误');
- return d.responseData.translatedText;
+ // Try the public MyMemory endpoint first; if it is rate-limited or unavailable,
+ // fall back to Google's publicly reachable web translation endpoint.
+ let firstError='';
+ try{
+  const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair=en|zh-CN';
+  const r=await fetch(url);
+  if(!r.ok)throw new Error('MyMemory HTTP '+r.status);
+  const d=await r.json();
+  if(d.responseStatus!==200)throw new Error(d.responseDetails||'MyMemory 返回错误');
+  const result=d.responseData?.translatedText;
+  if(result)return result;
+  throw new Error('MyMemory 未返回译文');
+ }catch(e){firstError=e.message||'MyMemory 不可用'}
+ try{
+  const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q='+encodeURIComponent(text);
+  const r=await fetch(url);
+  if(!r.ok)throw new Error('备用接口 HTTP '+r.status);
+  const d=await r.json();
+  const result=Array.isArray(d?.[0])?d[0].map(x=>x?.[0]||'').join(''):'';
+  if(!result)throw new Error('备用接口未返回译文');
+  return result;
+ }catch(e){throw new Error('主接口和备用接口均不可用。主接口：'+firstError+'；备用接口：'+(e.message||'请求失败'))}
 }
 btn.addEventListener('click',async()=>{
  const raw=source.value.trim();if(!raw){status.textContent='请先粘贴需要翻译的英文内容。';return}
@@ -105,7 +123,7 @@ btn.addEventListener('click',async()=>{
   for(let i=0;i<chunks.length;i++){status.textContent=`正在翻译第 ${i+1}/${chunks.length} 段……`;parts.push(await translateChunk(chunks[i]));}
   const translated=p.restore(parts.join(''));
   lastOriginal=raw;lastTranslated=translated;output.textContent=translated;
-  status.textContent='翻译完成。请检查专业术语、Markdown 格式和代码块。';
+  status.textContent='翻译完成。若主接口限流，已尝试自动切换备用接口；请检查专业术语、Markdown 格式和代码块。';
  }catch(e){status.textContent='翻译失败：'+e.message;output.textContent='请稍后重试，或缩短文本后再翻译。';}
  finally{btn.disabled=false}
 });
