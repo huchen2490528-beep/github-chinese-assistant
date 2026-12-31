@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GitHub中文助手">
+<link rel="manifest" href="manifest.webmanifest">
+<title>GitHub 中文助手</title>
+<style>
+:root{color-scheme:light;--ink:#172033;--muted:#667085;--line:#e4e7ec;--panel:#f6f8fb;--blue:#2563eb}
+*{box-sizing:border-box}body{margin:0;background:#f2f4f7;color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#111827;color:white;padding:22px max(20px,calc((100vw - 1100px)/2));display:flex;align-items:center;gap:14px}
+.logo{width:48px;height:48px;border-radius:15px;background:#fff;color:#111827;display:grid;place-items:center;font-size:25px;font-weight:800}
+h1{font-size:21px;margin:0}header p{margin:4px 0 0;color:#cbd5e1;font-size:13px}
+main{max-width:1100px;margin:24px auto;padding:0 18px 40px}
+.intro{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}.intro h2{margin:0;font-size:22px}.intro span{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 2px 8px #10182808}
+label{font-weight:700;display:block;margin-bottom:10px}
+textarea{width:100%;min-height:290px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:14px;font:15px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ink);background:#fff;outline:none}
+textarea:focus{border-color:#84adff;box-shadow:0 0 0 3px #2563eb18}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button,.filebtn{border:0;border-radius:11px;padding:11px 15px;font-weight:650;font-size:14px;cursor:pointer;background:#eef2f6;color:#263247}
+button.primary{background:var(--blue);color:white;min-width:170px}button:disabled{opacity:.55;cursor:wait}
+select{border:1px solid var(--line);border-radius:10px;padding:10px;background:white;color:var(--ink);font-size:14px}
+.status{min-height:22px;margin-top:10px;color:var(--muted);font-size:13px}
+.result{white-space:pre-wrap;overflow-wrap:anywhere;min-height:290px;border:1px solid var(--line);border-radius:12px;padding:14px;line-height:1.65;font:15px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+.empty{color:#98a2b3;font-family:inherit}
+.note{margin-top:16px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:14px;padding:13px 15px;font-size:13px;line-height:1.6}
+footer{text-align:center;color:#98a2b3;font-size:12px;margin-top:20px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.intro{align-items:flex-start;flex-direction:column}textarea,.result{min-height:220px}header{padding:18px}main{margin-top:18px}}
+</style>
+</head>
+<body>
+<header><div class="logo">中</div><div><h1>GitHub 中文助手</h1><p>英文项目说明 · 技术文档 · README 翻译</p></div></header>
+<main>
+<div class="intro"><h2>把 GitHub 英文变成中文</h2><span>适配 iPad 横屏与竖屏</span></div>
+<div class="card" style="margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+<label style="margin:0">翻译类型</label>
+<select id="mode"><option value="general">普通翻译</option><option value="readme">README / Markdown</option><option value="technical">技术文档</option><option value="comments">代码注释</option></select>
+<span style="font-size:13px;color:#667085">尽量保留 Markdown、代码和技术术语；代码注释模式请只粘贴注释文字。</span>
+</div>
+<div class="grid">
+<section class="card">
+<label for="source">英文原文</label>
+<textarea id="source" placeholder="在这里粘贴 GitHub 的英文内容……"></textarea>
+<div class="actions">
+<button class="primary" id="translate">翻译成简体中文</button>
+<button id="paste">粘贴</button>
+<button id="clear">清空</button>
+</div>
+<div class="status" id="status" aria-live="polite">无需注册。翻译需要联网。</div>
+</section>
+<section class="card">
+<label for="output">中文译文</label>
+<div id="output" class="result empty">翻译结果会显示在这里。</div>
+<div class="actions">
+<button id="copy">复制译文</button>
+<button id="swap">译文放回原文框</button>
+</div>
+</section>
+</div>
+<div class="note"><b>使用说明与隐私：</b>本网页通过 MyMemory 公共翻译接口处理你提交的文字，需要联网；不要粘贴密码、访问令牌、私钥或其他机密。公共接口有用量限制，长文可能需要分段翻译。此网页不能直接改写 GitHub 官方 App 的界面，也不会自动读取 GitHub App 内容；请在 GitHub 中复制文字，再回到这里粘贴。</div>
+<footer>GitHub 中文助手 · 独立网页工具 · 非 GitHub 官方产品</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const source=$('source'), output=$('output'), status=$('status'), btn=$('translate');
+function splitText(s,max=430){let out=[];while(s.length>max){let cut=Math.max(s.lastIndexOf('\n',max),s.lastIndexOf('. ',max),s.lastIndexOf(' ',max));if(cut<max*.55)cut=max;else cut++;out.push(s.slice(0,cut));s=s.slice(cut)}if(s)out.push(s);return out}
+async function translateChunk(text){
+ const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair=en|zh-CN';
+ const r=await fetch(url); if(!r.ok)throw new Error('翻译服务暂时不可用（HTTP '+r.status+'）');
+ const d=await r.json(); if(d.responseStatus!==200)throw new Error(d.responseDetails||'翻译服务返回错误');
+ return d.responseData.translatedText;
+}
+btn.addEventListener('click',async()=>{
+ const text=source.value.trim();if(!text){status.textContent='请先粘贴需要翻译的英文内容。';return}
+ btn.disabled=true;output.textContent='';output.classList.remove('empty');
+ try{
+  const chunks=splitText(text);let translated=[];
+  for(let i=0;i<chunks.length;i++){status.textContent=`正在翻译第 ${i+1}/${chunks.length} 段……`;translated.push(await translateChunk(chunks[i]));}
+  output.textContent=translated.join('');status.textContent='翻译完成。请检查专业术语和格式。';
+ }catch(e){status.textContent='翻译失败：'+e.message;output.textContent='请稍后重试，或缩短文本后再翻译。';}
+ finally{btn.disabled=false}
+});
+$('paste').onclick=async()=>{try{source.value=await navigator.clipboard.readText();status.textContent='已粘贴剪贴板内容。'}catch(e){status.textContent='浏览器未允许读取剪贴板，请长按输入框并选择“粘贴”。'}};
+$('clear').onclick=()=>{source.value='';output.textContent='翻译结果会显示在这里。';output.classList.add('empty');status.textContent='已清空。'};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(output.textContent);status.textContent='译文已复制。'}catch(e){status.textContent='复制失败，请长按译文手动复制。'}};
+$('swap').onclick=()=>{source.value=output.textContent;status.textContent='已将译文放入原文框。'};
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
